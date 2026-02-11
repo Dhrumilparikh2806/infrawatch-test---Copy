@@ -7,6 +7,8 @@ import { MapPin, AlertTriangle, Camera, Droplets, Activity, Shield, Users, Setti
 export default function InfraWatch() {
   const socket = useRef(null);
   const [activeModule, setActiveModule] = useState('dashboard');
+  const [language, setLanguage] = useState("en");
+  const [translated, setTranslated] = useState({});
   const [selectedRiver, setSelectedRiver] = useState(null);
   const [selectedZone, setSelectedZone] = useState(null);
   const [selectedCamera, setSelectedCamera] = useState(null);
@@ -43,89 +45,8 @@ export default function InfraWatch() {
     teamsDeployed: 8
   };
 
-  const rivers = [
-    { 
-      id: 1, 
-      name: 'Mithi River', 
-      waterLevel: 4.2, 
-      normalLevel: 2.8, 
-      dangerLevel: 5.0, 
-      status: 'warning',
-      flowVelocity: '2.3 m/s',
-      floodProbability: 68,
-      rateOfChange: '+0.4m/hr'
-    },
-    { 
-      id: 2, 
-      name: 'Ulhas River', 
-      waterLevel: 2.1, 
-      normalLevel: 2.5, 
-      dangerLevel: 4.5, 
-      status: 'normal',
-      flowVelocity: '1.8 m/s',
-      floodProbability: 12,
-      rateOfChange: '-0.1m/hr'
-    },
-    { 
-      id: 3, 
-      name: 'Amba River', 
-      waterLevel: 5.8, 
-      normalLevel: 3.2, 
-      dangerLevel: 5.5, 
-      status: 'critical',
-      flowVelocity: '4.1 m/s',
-      floodProbability: 94,
-      rateOfChange: '+0.8m/hr'
-    },
-    { 
-      id: 4, 
-      name: 'Patalganga River', 
-      waterLevel: 3.9, 
-      normalLevel: 3.0, 
-      dangerLevel: 5.2, 
-      status: 'warning',
-      flowVelocity: '2.7 m/s',
-      floodProbability: 45,
-      rateOfChange: '+0.3m/hr'
-    }
-  ];
-
-  const dangerZones = [
-    {
-      id: 'DZ-001',
-      type: 'Structural Damage',
-      severity: 92,
-      confidence: 87,
-      location: 'Eastern Express Highway, Km 12.4',
-      detectedAt: '2026-02-10 14:23:45',
-      status: 'open',
-      affectedInfra: ['Bridge', 'Road'],
-      description: 'Severe structural cracks detected on bridge deck'
-    },
-    {
-      id: 'DZ-002',
-      type: 'Flood Risk',
-      severity: 78,
-      confidence: 94,
-      location: 'Bandra-Kurla Complex',
-      detectedAt: '2026-02-10 13:15:22',
-      status: 'assigned',
-      affectedInfra: ['Drainage', 'Roads'],
-      description: 'Water accumulation and drainage overflow detected'
-    },
-    {
-      id: 'DZ-003',
-      type: 'Fire Hazard',
-      severity: 85,
-      confidence: 91,
-      location: 'Industrial Estate, Turbhe',
-      detectedAt: '2026-02-10 12:48:11',
-      status: 'resolved',
-      affectedInfra: ['Building', 'Utilities'],
-      description: 'Smoke and thermal anomaly detected'
-    }
-  ];
-
+  const [rivers, setRivers] = useState([]);
+  const [dangerZones, setDangerZones] = useState([]);
   const alerts = [
     {
       id: 'ALT-1247',
@@ -156,14 +77,51 @@ export default function InfraWatch() {
     }
   ];
 
-  const cameras = [
-    { id: 'CAM-0847', location: 'Eastern Express Hwy', status: 'active', aiDetection: 'Structural Crack' },
-    { id: 'CAM-0234', location: 'Central Station', status: 'active', aiDetection: 'Crowd Density' },
-    { id: 'CAM-1293', location: 'Bandra Complex', status: 'active', aiDetection: 'Water Overflow' },
-    { id: 'CAM-0512', location: 'Turbhe Industrial', status: 'active', aiDetection: 'Smoke Detection' },
-    { id: 'CAM-0923', location: 'Harbor Link Road', status: 'active', aiDetection: 'Normal' },
-    { id: 'CAM-0445', location: 'JVLR Junction', status: 'maintenance', aiDetection: 'Offline' }
-  ];
+  const [cameras, setCameras] = useState([]);
+
+  const translatePage = async (lang) => {
+    setLanguage(lang);
+
+    if (lang === "en") {
+      setTranslated({});
+      return;
+    }
+
+    const labels = [
+      "Dashboard Overview",
+      "AI Alerts",
+      "Live Cameras",
+      "Danger Zones",
+      "Analytics"
+    ];
+
+    try {
+      const res = await fetch("http://localhost:5000/translate", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          text: labels.join("||"),
+          target: lang
+        })
+      });
+
+      const data = await res.json();
+      const values = data.translatedText.split("||");
+
+      setTranslated({
+        dashboard: values[0],
+        alerts: values[1],
+        cameras: values[2],
+        zones: values[3],
+        analytics: values[4]
+      });
+
+    } catch (err) {
+      console.error("Translation error:", err);
+    }
+  };
 
   // Initialize map
   useEffect(() => {
@@ -494,6 +452,14 @@ export default function InfraWatch() {
           
           <div className="h-8 w-px bg-blue-500/30"></div>
           
+          <select
+            onChange={(e) => translatePage(e.target.value)}
+            className="bg-slate-800 border border-blue-500/30 rounded px-3 py-1 text-slate-300"
+          >
+            <option value="en">English</option>
+            <option value="hi">हिंदी</option>
+          </select>
+
           <div className="flex gap-2 mono-font text-sm">
             <select className="bg-slate-800 border border-blue-500/30 rounded px-3 py-1 text-slate-300 focus:outline-none focus:border-blue-500">
               <option>{jurisdiction.country}</option>
@@ -563,17 +529,31 @@ export default function InfraWatch() {
 
           <nav className="space-y-1 px-2">
             {[
-              { id: 'dashboard', icon: Activity, label: 'Dashboard Overview' },
-              { id: 'map', icon: MapPin, label: 'Live Map' },
-              { id: 'infrastructure', icon: Shield, label: 'Infrastructure Health' },
-              { id: 'rivers', icon: Droplets, label: 'River Monitoring' },
-              { id: 'alerts', icon: AlertTriangle, label: 'AI Alerts' },
-              { id: 'cameras', icon: Camera, label: 'Live Cameras' },
-              { id: 'zones', icon: AlertCircle, label: 'Danger Zones' },
-              { id: 'analytics', icon: TrendingUp, label: 'Analytics' },
-              { id: 'prediction', icon: Zap, label: 'Prediction Engine' },
-              { id: 'response', icon: Radio, label: 'Emergency Response' },
-              { id: 'settings', icon: Settings, label: 'Settings' }
+              {
+                id: 'dashboard',
+                icon: Activity,
+                label: translated.dashboard || 'Dashboard Overview'
+              },
+              {
+                id: 'alerts',
+                icon: AlertTriangle,
+                label: translated.alerts || 'AI Alerts'
+              },
+              {
+                id: 'cameras',
+                icon: Camera,
+                label: translated.cameras || 'Live Cameras'
+              },
+              {
+                id: 'zones',
+                icon: AlertCircle,
+                label: translated.zones || 'Danger Zones'
+              },
+              {
+                id: 'analytics',
+                icon: TrendingUp,
+                label: translated.analytics || 'Analytics'
+              }
             ].map(item => (
               <button
                 key={item.id}
@@ -691,15 +671,20 @@ export default function InfraWatch() {
                     </div>
                   </div>
 
-                  <MapContainer
-  center={[19.0760,72.8777]}
-  zoom={11}
-  style={{ width:'100%', height:'100%' }}
->
+                  <MapContainer center={[28.7304, 77.7810]} zoom={12}>
+
+
+<>
+<TileLayer
+  url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+  attribution="Tiles © Esri"
+/>
 
 <TileLayer
-  url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+  url="https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"
 />
+</>
+
 
 {rivers.map((r,i)=>(
   <CircleMarker key={i} center={[19.08+i*0.01,72.87+i*0.01]} radius={10} pathOptions={{color:'blue'}}>

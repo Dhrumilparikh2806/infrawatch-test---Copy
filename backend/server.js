@@ -1,65 +1,35 @@
 const express = require("express");
-const http = require("http");
-const { Server } = require("socket.io");
+const axios = require("axios");
 const cors = require("cors");
 
 const app = express();
 app.use(cors());
+app.use(express.json());
 
-const server = http.createServer(app);
-const io = new Server(server, {
-  cors: { origin: "*" }
+const GOOGLE_API_KEY = "AIzaSyB6UXL_2FZQZf0lXba5tATy72fff7vZ0BA";
+
+app.post("/translate", async (req, res) => {
+  const { text, target } = req.body;
+
+  try {
+    const response = await axios.post(
+      `https://translation.googleapis.com/language/translate/v2?key=${GOOGLE_API_KEY}`,
+      {
+        q: text,
+        target: target,
+        format: "text",
+      }
+    );
+
+    res.json({
+      translatedText: response.data.data.translations[0].translatedText,
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).send("Translation failed");
+  }
 });
 
-// ---- DUMMY DATA ----
-let rivers = [
-  { id:1, name:"Mithi River", level:4.1, risk:65 },
-  { id:2, name:"Ulhas River", level:2.3, risk:20 },
-  { id:3, name:"Amba River", level:5.6, risk:92 }
-];
-
-let zones = [
-  { id:"DZ-01", severity:78 },
-  { id:"DZ-02", severity:55 },
-  { id:"DZ-03", severity:90 }
-];
-
-let cameras = [
-  { id:"CAM-01", risk:30 },
-  { id:"CAM-02", risk:70 },
-  { id:"CAM-03", risk:90 }
-];
-
-// ---- UPDATE LOGIC ----
-function updateData() {
-  rivers = rivers.map(r => ({
-    ...r,
-    level: +(r.level + (Math.random() - 0.5)).toFixed(2),
-    risk: Math.min(100, Math.max(0, r.risk + Math.floor(Math.random()*10 - 5)))
-  }));
-
-  zones = zones.map(z => ({
-    ...z,
-    severity: Math.min(100, Math.max(0, z.severity + Math.floor(Math.random()*8 - 4)))
-  }));
-
-  cameras = cameras.map(c => ({
-    ...c,
-    risk: Math.min(100, Math.max(0, c.risk + Math.floor(Math.random()*6 - 3)))
-  }));
-
-  io.emit("liveData", { rivers, zones, cameras });
-}
-
-// every 5 seconds
-setInterval(updateData, 5000);
-
-// ---- SOCKET ----
-io.on("connection", socket => {
-  socket.emit("liveData", { rivers, zones, cameras });
-});
-
-// ---- START ----
-server.listen(4000, () => {
-  console.log("Backend running on http://localhost:4000");
+app.listen(5000, () => {
+  console.log("Translation server running on port 5000");
 });
